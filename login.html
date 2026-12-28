@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akun &amp; Login — toskystore</title>
+  <link rel="icon" href="assets/logo-icon.jpg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header" id="siteHeader"></header>
+
+  <main class="section">
+    <div class="container" style="max-width:460px;">
+      <div class="card" id="loggedOutCard">
+        <span class="tag-orange" style="align-self:flex-start;">AKUN TOKO</span>
+        <h1 class="section-title" id="authHeading">Masuk</h1>
+        <p class="p-desc" id="authSub">Masuk agar riwayat pembelian, daftar server, dan akses tokomu tersimpan aman.</p>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabLoginBtn">Masuk</button>
+          <button type="button" class="tab-btn" id="tabRegBtn">Daftar Baru</button>
+        </div>
+
+        <form id="authForm" style="display:flex; flex-direction:column; gap:10px;">
+          <div id="nameFieldWrap" style="display:none;">
+            <label class="field-label" for="authName">Nama Lengkap</label>
+            <input id="authName" class="input" placeholder="Mis. Budi / Raka" maxlength="32">
+          </div>
+          <div>
+            <label class="field-label" for="authEmail">Email</label>
+            <input id="authEmail" class="input" type="email" placeholder="nama@email.com" required>
+          </div>
+          <div>
+            <label class="field-label" for="authPass">Password</label>
+            <input id="authPass" class="input" type="password" placeholder="Minimal 6 karakter" minlength="6" required>
+          </div>
+          <div class="err-text" id="authErr"></div>
+          <button type="submit" class="btn btn-orange" id="authSubmitBtn" style="width:100%;">Masuk Sekarang</button>
+        </form>
+        <p id="setupNotice" style="display:none; font-family:var(--mono); font-size:0.72rem; color:var(--muted); border-top:2px dashed var(--ink); padding-top:8px;"></p>
+      </div>
+
+      <div class="card" id="loggedInCard" style="display:none;">
+        <span class="tag-dark" style="align-self:flex-start;">TERHUBUNG</span>
+        <h1 class="section-title" id="profName">Akun</h1>
+        <p class="p-desc" id="profEmail"></p>
+        <div class="tag-orange" id="profRole" style="align-self:flex-start;">ROLE: MEMBER</div>
+        <div class="cta-row" style="margin-top:8px;">
+          <a class="btn btn-dark btn-sm" href="riwayat.html">Riwayat Pembelian</a>
+          <a class="btn btn-white btn-sm" href="panel.html">Panel Saya</a>
+          <a class="btn btn-orange btn-sm" id="goAdminBtn" href="admin.html" style="display:none;">Panel Admin</a>
+          <button type="button" class="btn btn-danger btn-sm" id="logoutBtn">Keluar</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="siteFooter"></footer>
+  <nav class="mobile-nav" id="mobileNav" aria-label="Navigasi bawah"></nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    TSK.initStore(async function () {
+      TSK.buildChrome('login');
+      var mode = 'login';
+      var params = new URLSearchParams(window.location.search);
+      var nextPage = params.get('next') || '';
+
+      function setMode(m) {
+        mode = m;
+        document.getElementById('tabLoginBtn').classList.toggle('active', m === 'login');
+        document.getElementById('tabRegBtn').classList.toggle('active', m === 'register');
+        document.getElementById('nameFieldWrap').style.display = m === 'register' ? 'block' : 'none';
+        document.getElementById('authName').required = (m === 'register');
+        document.getElementById('authHeading').textContent = m === 'register' ? 'Daftar Akun' : 'Masuk';
+        document.getElementById('authSubmitBtn').textContent = m === 'register' ? 'Buat Akun' : 'Masuk Sekarang';
+        document.getElementById('authErr').style.display = 'none';
+      }
+
+      document.getElementById('tabLoginBtn').addEventListener('click', function () { setMode('login'); });
+      document.getElementById('tabRegBtn').addEventListener('click', function () { setMode('register'); });
+
+      if (!TSKAuth.isConfigured()) {
+        var n = document.getElementById('setupNotice');
+        n.style.display = 'block';
+        n.textContent = 'Catatan: Supabase belum diisi di js/config.js. Setelah URL & anon key diisi, login & penguncian admin langsung aktif penuh.';
+      }
+
+      async function render() {
+        var prof = TSKAuth.isConfigured() ? await TSKAuth.getProfile() : TSK.getSession();
+        if (prof) {
+          var name = prof.display_name || prof.name || 'Pengguna';
+          var email = prof.email || '';
+          var role = prof.role || 'member';
+          document.getElementById('loggedOutCard').style.display = 'none';
+          document.getElementById('loggedInCard').style.display = 'flex';
+          document.getElementById('profName').textContent = name;
+          document.getElementById('profEmail').textContent = email;
+          document.getElementById('profRole').textContent = 'ROLE: ' + String(role).toUpperCase();
+          document.getElementById('goAdminBtn').style.display = role === 'admin' ? 'inline-flex' : 'none';
+        } else {
+          document.getElementById('loggedOutCard').style.display = 'flex';
+          document.getElementById('loggedInCard').style.display = 'none';
+        }
+      }
+
+      document.getElementById('authForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var errEl = document.getElementById('authErr');
+        var btn = document.getElementById('authSubmitBtn');
+        var name = document.getElementById('authName').value.trim();
+        var email = document.getElementById('authEmail').value.trim();
+        var pass = document.getElementById('authPass').value;
+        errEl.style.display = 'none';
+
+        if (!TSKAuth.isConfigured()) {
+          errEl.textContent = 'Isi supabaseUrl & supabaseAnonKey di js/config.js terlebih dahulu.';
+          errEl.style.display = 'block';
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          if (mode === 'register') {
+            await TSKAuth.signUp(name || email.split('@')[0], email, pass);
+            TSK.toast('Akun dibuat! Silakan masuk.');
+            setMode('login');
+          } else {
+            var prof = await TSKAuth.signIn(email, pass);
+            TSK.buildChrome('login');
+            TSK.toast('Berhasil masuk!');
+            if (nextPage === 'admin.html' && prof && prof.role === 'admin') {
+              window.location.href = 'admin.html';
+              return;
+            }
+            await render();
+          }
+        } catch (err) {
+          errEl.textContent = err.message || 'Gagal masuk. Cek email dan password.';
+          errEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', async function () {
+        await TSKAuth.signOut();
+        TSK.buildChrome('login');
+        TSK.toast('Berhasil keluar');
+        render();
+      });
+
+      setMode('login');
+      await render();
+    });
+  </script>
+</body>
+</html>

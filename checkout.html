@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout — toskystore</title>
+  <link rel="icon" href="assets/logo-icon.jpg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header" id="siteHeader"></header>
+
+  <main class="section">
+    <div class="container" style="max-width:780px;">
+      <a class="btn btn-white btn-sm" href="katalog.html" style="margin-bottom:14px;">← Kembali</a>
+      <h1 class="section-title" style="margin-bottom:16px;">Checkout</h1>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="p-top">
+            <strong id="coName" style="font-size:1.05rem; font-weight:900;">Produk</strong>
+            <span class="tag-dark" id="coStock">STOK: 0</span>
+          </div>
+          <div id="coVarWrap" style="display:none;">
+            <span class="kicker">Varian</span>
+            <div class="variant-grid" id="coVarGrid"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="kicker" style="margin:0;">Jumlah</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button type="button" class="btn btn-white btn-sm" id="qtyMin">−</button>
+              <strong id="qtyVal" style="font-family:var(--mono); min-width:24px; text-align:center;">1</strong>
+              <button type="button" class="btn btn-white btn-sm" id="qtyPlus">+</button>
+            </div>
+          </div>
+          <table class="spec-table">
+            <tr><td>Subtotal</td><td id="coSub">Rp 0</td></tr>
+            <tr><td>Total Bayar</td><td id="coTot" style="color:var(--orange-dark);">Rp 0</td></tr>
+          </table>
+          <button type="button" class="btn btn-orange" id="btnCreateQris" style="width:100%;">Buat Pembayaran QRIS</button>
+        </div>
+
+        <div class="card card-tint">
+          <div class="p-top">
+            <span class="tag-dark" id="qrisId">ID: -</span>
+            <span class="tag-orange" id="qrisStatus">BELUM BAYAR</span>
+          </div>
+          <div class="qris-box">
+            <img id="qrisImg" class="qris-img" alt="QRIS" style="display:none;">
+            <div class="qris-matrix" id="qrisMatrix"></div>
+            <strong id="qrisAmt" style="font-family:var(--mono); font-size:1.15rem;">Rp 0</strong>
+            <span id="qrisHint" style="font-family:var(--mono); font-size:0.7rem; text-align:center; color:var(--muted);">Tekan Buat Pembayaran QRIS untuk menampilkan kode bayar.</span>
+          </div>
+          <div class="cta-row">
+            <button type="button" class="btn btn-orange btn-sm" id="btnCheckStatus" style="flex:1;">Cek Status</button>
+            <button type="button" class="btn btn-white btn-sm" id="btnCancelTrx">Batal</button>
+          </div>
+          <div class="fulfill-box" id="fulfillBox"></div>
+          <pre class="stock-reveal" id="stockReveal"></pre>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="siteFooter"></footer>
+  <nav class="mobile-nav" id="mobileNav" aria-label="Navigasi bawah"></nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script>
+    TSK.initStore(function () {
+      TSK.buildChrome('katalog');
+      var params = new URLSearchParams(window.location.search);
+      var prods = TSK.getProducts();
+      var p = prods.find(function (x) { return x.id === params.get('id'); }) || prods[0];
+      if (!p) return;
+
+      var selVar = TSK.hasVariants(p)
+        ? (p.variants.find(function (v) { return v.id === params.get('var'); }) || p.variants[0])
+        : null;
+      var qty = 1;
+      var activeTrx = null;
+
+      function getPrice() { return selVar ? Number(selVar.price) : Number(p.price); }
+      function getStocks() { return selVar ? (selVar.stocks || []) : (p.stocks || []); }
+      function getTitle() { return selVar ? p.name + ' (' + selVar.label + ')' : p.name; }
+
+      function buildMatrix() {
+        var html = '';
+        for (var i = 0; i < 81; i++) {
+          var on = ((i % 9 < 3 && Math.floor(i / 9) < 3) || (i % 9 > 5 && Math.floor(i / 9) < 3) || (i % 9 < 3 && Math.floor(i / 9) > 5) || Math.random() > 0.48);
+          html += '<div class="qris-cell' + (on ? ' on' : '') + '"></div>';
+        }
+        document.getElementById('qrisMatrix').innerHTML = html;
+      }
+
+      function waUrl(note) {
+        var tot = getPrice() * qty;
+        var msg = 'ORDER TOSKYSTORE\nProduk: ' + getTitle() + ' x' + qty + '\nID: ' + (activeTrx ? activeTrx.idtrx : '-') + '\nTotal: ' + TSK.rp(tot) + '\n' + note;
+        return 'https://wa.me/' + window.TOSKY_CONFIG.waNumber + '?text=' + encodeURIComponent(msg);
+      }
+
+      function render() {
+        var stok = getStocks().length;
+        var tot = getPrice() * qty;
+        document.getElementById('coName').textContent = getTitle();
+        document.getElementById('coStock').textContent = stok > 0 ? 'STOK: ' + stok : 'HABIS (WA)';
+        document.getElementById('qtyVal').textContent = qty;
+        document.getElementById('coSub').textContent = TSK.rp(tot);
+        document.getElementById('coTot').textContent = TSK.rp(tot);
+        document.getElementById('qrisAmt').textContent = TSK.rp(tot);
+        if (TSK.hasVariants(p)) {
+          document.getElementById('coVarWrap').style.display = 'block';
+          document.getElementById('coVarGrid').innerHTML = p.variants.map(function (v) {
+            return '<button type="button" class="variant-btn" data-var="' + TSK.esc(v.id) + '" aria-pressed="' + (selVar && v.id === selVar.id ? 'true' : 'false') + '">' +
+              '<strong>' + TSK.esc(v.label) + '</strong><span>' + TSK.rp(v.price) + '</span><small>Stok: ' + (v.stocks || []).length + '</small></button>';
+          }).join('');
+        }
+      }
+
+      function showFulfill() {
+        var stok = getStocks().length;
+        var box = document.getElementById('fulfillBox');
+        if (stok > 0) {
+          box.innerHTML = '<span class="tag-dark">PAID — STOK TERSEDIA (' + stok + ')</span>' +
+            '<button type="button" class="btn btn-orange btn-sm" id="btnClaim">1. Ambil Stok di Website</button>' +
+            '<a class="btn btn-dark btn-sm" href="' + waUrl('Minta barang langsung ke Admin WA.') + '" target="_blank" rel="noopener noreferrer">2. Minta ke Admin WA</a>';
+        } else {
+          box.innerHTML = '<span class="tag-orange">STOK HABIS</span>' +
+            '<p style="font-size:0.8rem;">Langsung hubungi Admin WhatsApp untuk mengambil pesananmu.</p>' +
+            '<a class="btn btn-orange btn-sm" href="' + waUrl('Stok habis, minta barang sesuai pembelian.') + '" target="_blank" rel="noopener noreferrer">Minta ke Admin WhatsApp</a>' +
+            '<button type="button" class="btn btn-dark btn-sm" id="btnOpenRev">Isi Rating &amp; Komentar (Wajib)</button>';
+        }
+        box.classList.add('show');
+      }
+
+      document.getElementById('coVarGrid').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-var]'); if (!b) return;
+        selVar = p.variants.find(function (v) { return v.id === b.getAttribute('data-var'); }) || selVar;
+        render();
+      });
+      document.getElementById('qtyMin').addEventListener('click', function () { qty = Math.max(1, qty - 1); render(); });
+      document.getElementById('qtyPlus').addEventListener('click', function () { qty++; render(); });
+
+      var $ = function (id) { return document.getElementById(id); };
+      $('btnCreateQris').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+          var r = await TSK.api('/api/order', { action: 'create', productId: p.id, varId: selVar && selVar.id, qty: qty });
+          activeTrx = { idtrx: r.orderId };
+          localStorage.setItem('tsk_last_order_' + p.id, r.orderId);
+          $('qrisId').textContent = 'ID: ' + r.orderId;
+          $('qrisStatus').textContent = 'PENDING';
+          $('qrisAmt').textContent = TSK.rp(r.amount);
+          if (r.qris) { $('qrisImg').src = r.qris; $('qrisImg').style.display = 'block'; $('qrisMatrix').style.display = 'none'; }
+          $('qrisHint').textContent = 'Scan QRIS lalu klik Cek Status.';
+        } catch (err) { $('qrisHint').textContent = err.message; this.disabled = false; }
+      });
+
+      $('btnCheckStatus').addEventListener('click', async function () {
+        if (!activeTrx) { TSK.toast('Buat QRIS dulu'); return; }
+        try {
+          var r = await TSK.api('/api/order', { action: 'status', orderId: activeTrx.idtrx });
+          $('qrisStatus').textContent = r.status;
+          if (r.status !== 'PAID') return;
+          var text = r.codes.length ? r.codes.join('\n') : 'Hubungi Admin WA untuk mengambil pesanan.';
+          $('stockReveal').textContent = text;
+          $('stockReveal').classList.add('show');
+          $('fulfillBox').innerHTML = '<a class="btn btn-dark btn-sm" target="_blank" rel="noopener" href="' + waUrl('Sudah lunas.') + '">Admin WA</a>';
+          $('fulfillBox').classList.add('show');
+          var hist = TSK.getHistory();
+          if (!hist.some(function (h) { return h.id === activeTrx.idtrx; })) {
+            hist.unshift({ id: activeTrx.idtrx, type: 'PRODUK', productId: p.id, title: r.title, amount: r.amount, status: 'PAID', detail: text, copyText: r.title + '\n' + text, time: new Date().toLocaleString('id-ID') });
+            TSK.lsSet(TSK.KEYS.history, hist);
+            TSK.openReviewModal(activeTrx.idtrx, r.title, p.id);
+          }
+        } catch (err) { TSK.toast(err.message); }
+      });
+
+      $('btnCancelTrx').addEventListener('click', async function () {
+        if (!activeTrx) return;
+        try {
+          await TSK.api('/api/order', { action: 'cancel', orderId: activeTrx.idtrx });
+          location.reload();
+        } catch (err) { TSK.toast(err.message); }
+      });
+
+      var last = localStorage.getItem('tsk_last_order_' + p.id);
+      if (last) { activeTrx = { idtrx: last }; $('qrisId').textContent = 'ID: ' + last; }
+      buildMatrix();
+      render();
+    });
+  </script>
+</body>
+</html>
