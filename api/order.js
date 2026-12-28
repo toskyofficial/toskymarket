@@ -2,21 +2,18 @@ import crypto from 'node:crypto';
 import { db, loadStore, saveStore } from './_lib.js';
 import { getConfig, checkBuyer, createServer } from './_ptero.js';
 
-async function gateway(action, payload) {
-  const env = process.env;
-  if (!env.PG_API_KEY) throw new Error('PG_API_KEY belum diisi');
-  const base = (env.PG_BASE_URL || 'https://pg.dpwoffc.my.id').replace(/\/+$/, '');
-  const headers = { 'Content-Type': 'application/json' };
-  const mode = env.PG_AUTH_MODE || 'header';
-  if (mode === 'bearer') headers.Authorization = `Bearer ${env.PG_API_KEY}`;
-  else if (mode === 'body') payload[env.PG_AUTH_BODY_KEY || 'apikey'] = env.PG_API_KEY;
-  else headers[env.PG_AUTH_HEADER || 'x-api-key'] = env.PG_API_KEY;
-  const r = await fetch(`${base}/api/apikey/trx/${action}`, { method: 'POST', headers, body: JSON.stringify(payload) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.transaction && action !== 'cancel') throw new Error(data.error || data.message || 'Gateway menolak permintaan');
-  const t = data.transaction;
-  if (t?.qris_url?.startsWith('/')) t.qris_url = base + t.qris_url;
-  return t;
+// FNZ Payment Gateway: https://fnzpay.fizzcloud.my.id/docs
+async function gateway(path, body) {
+  const key = (process.env.PG_API_KEY || '').trim();
+  if (!key) throw new Error('PG_API_KEY belum diisi');
+  const r = await fetch('https://fnzpay.fizzcloud.my.id/api/v1/transactions' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-API-Key': key, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.status || !d.data) throw new Error(d.message || 'Gateway error ' + r.status);
+  return d.data;
 }
 function pick(store, productId, varId) {
   if (String(productId).startsWith('panel:')) {
@@ -50,6 +47,7 @@ export default async function handler(req, res) {
       const found = pick((await loadStore()).value, productId, varId);
       if (!found) return res.status(404).json({ error: 'Produk tidak ditemukan' });
       const amount = found.price * n; // harga dihitung server
+      if (amount < 1000) return res.status(400).json({ error: 'Minimal pembayaran Rp1.000' });
       let panel = null;
       if (found.panel) {
         const cfg = await getConfig();
@@ -59,24 +57,23 @@ export default async function handler(req, res) {
         await checkBuyer(cfg, panel);
       }
       const id = 'TSK-' + crypto.randomUUID();
-      const t = await gateway('create', { [process.env.PG_AMOUNT_FIELD || 'amount']: amount, [process.env.PG_ORDER_ID_FIELD || 'order_id']: id, note: found.title });
-      await db('trx', { method: 'POST', body: JSON.stringify({ order_id: id, idtrx: String(t.idtrx || id), product_id: productId, var_id: varId || null, qty: n, amount, title: `${found.title} x${n}`, ...(panel && { panel }) }) });
-      return res.json({ orderId: id, amount: t.amount_to_pay || amount, qris: t.qris_url });
+      const t = await gateway('', { nominal: amount, merchant_ref: id, keterangan: found.title });
+      await db('trx', { method: 'POST', body: JSON.stringify({ order_id: id, idtrx: t.ref, product_id: productId, var_id: varId || null, qty: n, amount, title: `${found.title} x${n}`, ...(panel && { panel }) }) });
+      return res.json({ orderId: id, amount: t.total, qris: t.qr_image });
     }
     const q = `trx?order_id=eq.${encodeURIComponent(orderId || '')}`;
     const [t] = await db(q);
     if (!t) return res.status(404).json({ error: 'Transaksi tidak ditemukan' });
-    const ids = { [process.env.PG_IDTRX_FIELD || 'idtrx']: t.idtrx, order_id: t.order_id };
     if (action === 'cancel') {
+      // gateway tidak punya endpoint batal: cukup ditandai di toko
       if (t.status === 'PENDING') {
-        await gateway('cancel', ids);
         await db(q + '&status=eq.PENDING', { method: 'PATCH', body: JSON.stringify({ status: 'CANCELLED' }) });
       }
       return res.json({ status: 'CANCELLED' });
     }
     if (t.status === 'PAID') return res.json({ status: 'PAID', title: t.title, amount: t.amount, codes: t.codes || [] });
-    const g = await gateway('status', ids);
-    if (String(g.payment_status).toLowerCase() !== 'paid') return res.json({ status: g.payment_status || 'PENDING' });
+    const g = await gateway('/' + encodeURIComponent(t.idtrx));
+    if (g.status !== 'success') return res.json({ status: String(g.status).toUpperCase() });
     const claim = await db(q + '&status=neq.PAID', { method: 'PATCH', body: JSON.stringify({ status: 'PAID' }) });
     if (!claim.length) return res.json({ status: 'PROSES' });
     let codes = [];
