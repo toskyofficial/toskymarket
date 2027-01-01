@@ -1,165 +1,110 @@
 <!doctype html>
 <html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>toskystore — Toko Digital &amp; Panel</title>
-  <link rel="icon" href="assets/logo-icon.jpg">
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <header class="site-header" id="siteHeader"></header>
-
-  <main>
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <span class="tag-orange">DIGITAL STORE</span>
-          <h1 class="hero-title">
-            <span class="mask-line"><span>toskystore</span></span>
-            <span class="mask-line d2"><span class="orange-word">serba digital</span></span>
-            <span class="mask-line d2"><span>siap pakai.</span></span>
-          </h1>
-          <p class="hero-lead">Kebutuhan digital, website custom, desain, dan panel Pterodactyl dalam satu tempat. Tinggal pilih produk atau paket yang kamu butuh, proses langsung jalan.</p>
-          <div class="cta-row">
-            <a class="btn btn-orange" href="panel.html">Create Panel</a>
-            <a class="btn btn-dark" href="katalog.html">Buka Katalog</a>
-          </div>
-          <div class="hero-stats">
-            <div class="stat-box"><strong>24/7</strong><span>Siap Order</span></div>
-            <div class="stat-box"><strong>INSTAN</strong><span>Proses Cepat</span></div>
-            <div class="stat-box"><strong>AMAN</strong><span>Full Support</span></div>
-          </div>
-        </div>
-        <div class="hero-media">
-          <div class="hero-media-img"><img data-hero-banner src="assets/hero-banner.jpg" alt="Banner toskystore"></div>
-          <div class="hero-media-cap"><span>TOSKYSTORE // 2026</span><span>ORIGINAL</span></div>
-        </div>
-      </div>
-    </section>
-
-    <div class="flash-band" id="flashBand">
-      <div class="container flash-inner">
-        <div class="flash-label">
-          <span class="tag-dark" id="flashBadge">FLASH SALE</span>
-          <span id="flashText">Bundle Website Custom + Logo Brand — Hemat 25%</span>
-        </div>
-        <div class="countdown" id="flashTimer">02:14:38</div>
-      </div>
-    </div>
-
-    <section class="section">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="kicker">Pilihan Toko</span>
-            <h2 class="section-title">Produk Unggulan</h2>
-          </div>
-          <a class="btn btn-white btn-sm" href="katalog.html">Semua Produk →</a>
-        </div>
-        <div class="product-grid" id="homeFeatured"></div>
-      </div>
-    </section>
-
-    <section class="section" style="padding-top:0;">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="kicker">Feedback Pembeli</span>
-            <h2 class="section-title">Ulasan Pembeli</h2>
-          </div>
-          <span class="tag-dark" id="homeRevSum">BELUM ADA ULASAN</span>
-        </div>
-        <div class="chip-row" id="homeRevChips" style="margin-bottom:12px;"></div>
-        <div class="review-grid" id="homeRevGrid"></div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer" id="siteFooter"></footer>
-  <nav class="mobile-nav" id="mobileNav" aria-label="Navigasi bawah"></nav>
-
-  <script src="js/config.js"></script>
-  <script src="js/core.js"></script>
-  <script>
-    TSK.initStore(function () {
-      TSK.runIntroIfNeeded();
-      TSK.buildChrome('home');
-
-      var promo = TSK.getPromo();
-      var band = document.getElementById('flashBand');
-      if (!promo.active) band.style.display = 'none';
-      document.getElementById('flashBadge').textContent = promo.badge || 'FLASH SALE';
-      document.getElementById('flashText').textContent = promo.text || '';
-
-      // Countdown timer
-      var left = 2 * 3600 + 14 * 60 + 38;
-      setInterval(function () {
-        left = left > 0 ? left - 1 : 86400;
-        var h = String(Math.floor(left / 3600)).padStart(2, '0');
-        var m = String(Math.floor((left % 3600) / 60)).padStart(2, '0');
-        var s = String(left % 60).padStart(2, '0');
-        document.getElementById('flashTimer').textContent = h + ':' + m + ':' + s;
-      }, 1000);
-
-      // Featured products (variant product prioritized so buyers see it immediately)
-      var prods = TSK.getProducts();
-      var feat = prods.filter(TSK.hasVariants).concat(prods.filter(function (x) { return !TSK.hasVariants(x); })).slice(0, 3);
-      document.getElementById('homeFeatured').innerHTML = feat.map(TSK.cardHTML).join('');
-
-      // Reviews with per-product filter chips
-      var revFilter = 'Semua';
-      function renderReviews() {
-        var reviews = TSK.getReviews();
-        var sum = document.getElementById('homeRevSum');
-        var chips = document.getElementById('homeRevChips');
-        var grid = document.getElementById('homeRevGrid');
-        if (!reviews.length) {
-          sum.textContent = 'BELUM ADA ULASAN';
-          chips.innerHTML = '';
-          grid.innerHTML = '<div class="review-card" style="grid-column:1/-1; text-align:center; color:var(--muted);">Belum ada ulasan pembeli. Ulasan otomatis muncul setelah pembeli selesai order.</div>';
-          return;
-        }
-        var avg = (reviews.reduce(function (s, r) { return s + r.stars; }, 0) / reviews.length).toFixed(1);
-        sum.textContent = '★ ' + avg + ' / 5 · ' + reviews.length + ' ULASAN';
-
-        var keys = ['Semua'];
-        reviews.forEach(function (r) {
-          var key = r.productId === 'panel' ? 'Panel Pterodactyl' : (function () {
-            var mp = prods.find(function (x) { return x.id === r.productId; });
-            return mp ? mp.name : (r.title || '').split(' (')[0].split(' x')[0];
-          })();
-          if (key && keys.indexOf(key) === -1) keys.push(key);
-        });
-        if (keys.indexOf(revFilter) === -1) revFilter = 'Semua';
-        chips.innerHTML = keys.map(function (k) {
-          return '<button type="button" class="chip" data-rf="' + TSK.esc(k) + '" aria-pressed="' + (revFilter === k ? 'true' : 'false') + '">' + TSK.esc(k) + '</button>';
-        }).join('');
-
-        var list = reviews.filter(function (r) {
-          if (revFilter === 'Semua') return true;
-          if (revFilter === 'Panel Pterodactyl') return r.productId === 'panel';
-          var mp = prods.find(function (x) { return x.name === revFilter; });
-          return mp ? r.productId === mp.id : (r.title || '').indexOf(revFilter) === 0;
-        });
-        grid.innerHTML = list.slice(0, 9).map(function (r) {
-          var lbl = r.productId === 'panel' ? 'PANEL' : 'PRODUK';
-          return '<div class="review-card">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><div class="review-stars">' + '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars) + '</div><span class="tag-dark">' + lbl + '</span></div>' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;"><strong style="font-size:0.84rem;">' + TSK.esc(r.buyer || 'Pembeli') + '</strong><span style="font-family:var(--mono); font-size:0.62rem; font-weight:800; color:var(--orange);">✓ TERVERIFIKASI</span></div>' +
-            '<p class="review-comment">' + TSK.esc(r.comment) + '</p>' +
-            '<div class="review-meta"><strong>' + TSK.esc(r.title) + '</strong><span>' + TSK.esc(r.time) + '</span></div>' +
-          '</div>';
-        }).join('');
-      }
-      document.getElementById('homeRevChips').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-rf]');
-        if (!b) return;
-        revFilter = b.getAttribute('data-rf');
-        renderReviews();
-      });
-      renderReviews();
-    });
-  </script>
-</body>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>toskystore</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1128;color:#eaf0ff;font:15px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}h1{margin:8px 0;font-size:24px}h2{font-size:18px;margin-top:26px}
+.card{background:#121c3d;border:1px solid #22305c;border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.desc{font-size:13px;color:#b2c0e6;margin:4px 0 0}
+.rev{font-size:13px;border-top:1px solid #22305c;padding-top:6px;margin-top:6px;color:#d6e2ff}
+button,.btn{background:#1769ff;color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;text-decoration:none;cursor:pointer}
+button:disabled{background:#34416b}
+select,input,textarea{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid #34416b;background:#0a1128;color:inherit;font:inherit}
+dialog{background:#121c3d;color:inherit;border:1px solid #34416b;border-radius:14px;width:min(92vw,390px)}
+dialog[open]{animation:in .18s}@keyframes in{from{transform:scale(.94);opacity:0}}dialog::backdrop{background:#000a}
+img{width:100%;background:#fff;border-radius:8px}pre{white-space:pre-wrap;word-break:break-all}
+#cats button{margin:3px 4px 3px 0;padding:7px 12px;font-size:13px}
+#toast{position:fixed;bottom:16px;left:16px;right:16px;text-align:center;pointer-events:none;z-index:9}
+#toast:not(:empty){background:#1769ff;padding:10px;border-radius:8px}
+</style>
+<main>
+<h1 id="title">toskystore</h1>
+<div id="cats"></div><input id="q" type="search" placeholder="Cari produk atau kategori">
+<div id="list">Memuat produk…</div>
+<h2>Reseller kami</h2><div id="roles"></div>
+<h2>Riwayat order</h2><div id="history"></div>
+</main>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
+let data={products:[],store:{},reviews:[]},cat='',timer,current;
+const load=()=>{try{return JSON.parse(localStorage.orders||'[]')}catch{return[]}};
+function toast(m){$('#toast').textContent=m;setTimeout(()=>$('#toast').textContent='',4000)}
+async function api(body){
+  const r=await fetch('/api/order',body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw Error(d.error);return d;
+}
+function showHistory(){
+  $('#history').innerHTML=load().map(o=>`<div class="card row"><span>${esc(o.name)}<br><small>${esc(o.id)}</small></span><button onclick="check('${esc(o.id)}')">Lihat</button></div>`).join('')||'Belum ada order.';
+}
+function render(){
+  const q=$('#q').value.toLowerCase();
+  $('#list').innerHTML=data.products.filter(p=>(!cat||p.category===cat)&&(p.name+p.category).toLowerCase().includes(q)).map(p=>{
+    const revs=(data.reviews||[]).filter(r=>r.product_id===p.id);
+    return `<div class="card"><div class="row"><span><b>${esc(p.name)}</b><br><small>${esc(p.category)}${p.stock===null?'':', stok '+p.stock}</small><br>${rp(p.price)}${p.variants?.length?'+':''}</span><button ${p.stock===0?'disabled':''} onclick="buy(${p.id})">Beli</button></div>${p.description?`<p class="desc">${esc(p.description)}</p>`:''}${revs.slice(0,2).map(r=>`<div class="rev">${'★'.repeat(r.rating)} <b>${esc(r.buyer)}</b>: ${esc(r.comment)}</div>`).join('')}</div>`;
+  }).join('')||'Produk tidak ditemukan.';
+}
+function open_(html){$('#dlg').innerHTML=html+'<p><button onclick="$(\'#dlg\').close()">Tutup</button></p>';if(!$('#dlg').open)$('#dlg').showModal()}
+function buy(id){
+  const p=data.products.find(x=>x.id===id),wa=data.store.wa;
+  const vHtml=p.variants?.length?`<select id="vr">${p.variants.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} — ${rp(v.price)}</option>`).join('')}</select>`:'';
+  open_(`<h2>${esc(p.name)}</h2>${p.description?`<p class="desc">${esc(p.description)}</p>`:''}${vHtml}
+  <input id="u" placeholder="Username (huruf/angka)" maxlength="20">
+  <input id="vc" placeholder="Kode voucher (opsional)">
+  ${p.type==='panel'?'<input id="em" type="email" placeholder="Email (opsional)"><input id="sv" placeholder="Nama server" maxlength="40"><select id="eg"><option value="node1">Node.js V1</option><option value="python">Python</option><option value="node2">Node.js V2</option></select>':''}
+  <button id="go" onclick="create(${id})">Bayar dengan QRIS</button>
+  ${p.type==='role'&&wa?`<p><a class="btn" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent('Halo admin, saya mau beli '+p.name)}">Beli lewat WhatsApp</a></p>`:''}`);
+}
+async function create(product){
+  $('#go').disabled=true;
+  try{
+    const o=await api({action:'create',product,variant:$('#vr')?.value,voucher:$('#vc')?.value,buyer:$('#u').value.trim(),email:$('#em')?.value,server:$('#sv')?.value,egg:$('#eg')?.value});
+    try{localStorage.orders=JSON.stringify([{id:o.id,name:o.name},...load()].slice(0,30))}catch{}
+    showHistory();show(o);
+  }catch(e){toast(e.message);$('#go').disabled=false}
+}
+function show(o){
+  clearInterval(timer);current=o.id;
+  if(o.status==='PENDING'){
+    open_(`<h2>Bayar ${rp(o.amount)}</h2><small>${esc(o.id)}</small>${o.discount?`<p class="desc">Diskon voucher: -${rp(o.discount)}</p>`:''}<img src="${esc(o.qris)}" alt="Kode QRIS"><p id="cd"></p><button onclick="check('${o.id}')">Cek status</button> <button onclick="check('${o.id}','cancel')">Batal</button>`);
+    let n=0;timer=setInterval(()=>{
+      if(!$('#dlg').open)return clearInterval(timer);
+      const s=Math.max(0,Math.floor((new Date(o.expires)-Date.now())/1000));
+      $('#cd').textContent=s?`Sisa waktu ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Waktu habis. Jika sudah membayar, tekan Cek status.';
+      if(s&&++n%8===0)check(o.id,'check',true);
+    },1000);
+    return;
+  }
+  const wa=data.store.wa;
+  const revForm=o.status==='PAID'?`<hr><select id="rt"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select><textarea id="cm" rows="2" placeholder="Tulis ulasan..."></textarea><button onclick="sendRev('${o.id}')">Kirim ulasan</button>`:'';
+  open_(`<h2>${{PAID:'Pembayaran berhasil',CANCELLED:'Order dibatalkan',FAILED:'Pengiriman gagal',PROCESSING:'Sedang diproses'}[o.status]}</h2><small>${esc(o.id)}</small><pre>${esc(o.result)}</pre>${revForm}
+  ${wa&&o.status!=='PAID'&&o.status!=='CANCELLED'?`<a class="btn" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent('Bantu order '+o.id+' ('+o.name+')')}">Hubungi admin</a>`:''}`);
+}
+async function sendRev(id){
+  try{await api({action:'review',id,rating:$('#rt').value,comment:$('#cm').value});toast('Ulasan dikirim, menunggu persetujuan admin')}catch(e){toast(e.message)}
+}
+async function check(id,action='check',quiet){
+  try{
+    const o=await api({action,id});
+    if(quiet&&(o.status==='PENDING'||current!==id||!$('#dlg').open))return;
+    show(o);if(!quiet&&o.status==='PENDING')toast('Pembayaran belum masuk');
+  }catch(e){if(!quiet)toast(e.message)}
+}
+$('#q').oninput=render;showHistory();
+api().then(d=>{
+  data=d;document.title=$('#title').textContent=d.store.name;
+  if(d.store.maintenance){document.querySelector('main').innerHTML=`<h1>Sedang maintenance</h1><p>${esc(d.store.message)}</p><p>${esc(d.store.estimate)}</p>${d.store.telegram?`<p><a class="btn" href="https://t.me/${esc(d.store.telegram)}">Telegram</a></p>`:''}${d.store.wa?`<a class="btn" href="https://wa.me/${esc(d.store.wa)}">Hubungi admin</a>`:''}`;return}
+  const s=d.store;if(s.color)document.head.insertAdjacentHTML('beforeend','<style>button,.btn{background:'+esc(s.color)+'}</style>');
+  if(s.logo)$('#title').insertAdjacentHTML('afterbegin','<img src="'+esc(s.logo)+'" alt="" style="width:36px;vertical-align:middle;margin-right:8px">');
+  if(s.telegram)$('main').insertAdjacentHTML('beforeend','<p><a class="btn" href="https://t.me/'+esc(s.telegram)+'">Telegram admin</a></p>');
+  $('#cats').innerHTML=['',...new Set(d.products.map(p=>p.category))].map(c=>'<button data-c="'+esc(c)+'">'+esc(c||'Semua')+'</button> ').join('');
+  $('#cats').onclick=e=>{if(e.target.dataset.c!==undefined){cat=e.target.dataset.c;render()}};
+  let taps=0;$('#title').onclick=()=>{if(++taps>4)location.href='/admin.html'};
+  render();$('#roles').innerHTML=d.roles.map(r=>`<div class="card row"><b>${esc(r.buyer)}</b><span>${esc(r.name)}</span></div>`).join('')||'Belum ada reseller.';
+}).catch(e=>$('#list').textContent='Gagal memuat: '+e.message);
+</script>
 </html>
